@@ -11,6 +11,11 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
+    let DropdownMenuItem = null
+    try {
+      const primitives = require('@deepseek-ai/dsh-client-ui-primitives')
+      DropdownMenuItem = primitives?.DropdownMenuItem ?? primitives?.MenuItem ?? null
+    } catch {}
 
     const NS = 'sessionAutoCleaner'
     const ROUTE = '/api/session-auto-cleaner'
@@ -296,14 +301,22 @@ window.__ModuleLoader__.load({
             sessionId: props.sessionId ?? props.id,
             title: props.displayTitle ?? props.title ?? null,
           }
+          const handleClick = () => {
+            props.close?.()
+            req(target)
+          }
+          if (DropdownMenuItem) {
+            return h(DropdownMenuItem, {
+              onSelect: handleClick,
+              onClick: handleClick,
+              style: { color: '#f87171', display: 'flex', alignItems: 'center', gap: '8px' },
+            }, h(TrashIcon), h('span', null, pageText(t, 'menu.label')))
+          }
           return h('button', {
             type: 'button',
             role: 'menuitem',
             className: 'sac-menu-item',
-            onClick: () => {
-              props.close?.()
-              req(target)
-            },
+            onClick: handleClick,
           }, h(TrashIcon), h('span', null, pageText(t, 'menu.label')))
         }
 
@@ -674,11 +687,13 @@ window.__ModuleLoader__.load({
 
         ctx.effect(() => {
           if (typeof document === 'undefined') return () => {}
-          if (document.getElementById(STYLE_ID) !== null) return () => {}
-          const style = document.createElement('style')
-          style.id = STYLE_ID
+          let style = document.getElementById(STYLE_ID)
+          if (style === null) {
+            style = document.createElement('style')
+            style.id = STYLE_ID
+            document.head.appendChild(style)
+          }
           style.textContent = CSS
-          document.head.appendChild(style)
           return () => style.remove()
         }, 'session-auto-cleaner: styles')
 
