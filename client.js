@@ -198,11 +198,15 @@ window.__ModuleLoader__.load({
       .sac-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
       .sac-row label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
       .sac-num { width: 64px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--dsw-border, rgba(128,128,128,0.3)); background: transparent; color: inherit; font-size: 13px; text-align: center; }
-      .sac-btn { padding: 5px 12px; border-radius: 6px; border: 1px solid var(--dsw-border, rgba(128,128,128,0.3)); background: transparent; color: inherit; font-size: 12px; cursor: pointer; }
-      .sac-btn:hover:not(:disabled) { background: rgba(128,128,128,0.12); }
+      .sac-btn { padding: 6px 14px; border-radius: 8px; border: 1px solid var(--dsw-border, rgba(255,255,255,0.16)); background: rgba(255,255,255,0.05); color: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease; }
+      .sac-btn:hover:not(:disabled) { background: rgba(255,255,255,0.12); }
       .sac-btn:disabled { opacity: 0.5; cursor: not-allowed; }
       .sac-btn[data-primary] { background: var(--dsw-accent, #2563eb); color: #fff; border-color: transparent; }
-      .sac-btn[data-danger] { color: #dc2626; border-color: rgba(220,38,38,0.45); }
+      .sac-btn[data-primary]:hover:not(:disabled) { filter: brightness(1.08); }
+      .sac-btn[data-danger] { color: #f87171; background: rgba(239, 68, 68, 0.12); border-color: rgba(248, 113, 113, 0.4); }
+      .sac-btn[data-danger]:hover:not(:disabled) { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+      .sac-btn[data-danger-solid] { background: #ef4444; color: #ffffff; border-color: transparent; }
+      .sac-btn[data-danger-solid]:hover:not(:disabled) { background: #dc2626; }
       .sac-list { display: flex; flex-direction: column; gap: 8px; }
       .sac-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--dsw-border, rgba(128,128,128,0.18)); }
       .sac-item-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -212,8 +216,8 @@ window.__ModuleLoader__.load({
       .sac-actions { display: flex; gap: 8px; flex-shrink: 0; }
       .sac-preview { font-size: 12px; padding: 10px 12px; border-radius: 8px; background: rgba(128,128,128,0.08); display: flex; flex-direction: column; gap: 6px; }
       .sac-error { font-size: 12px; color: #dc2626; }
-      .sac-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 9999; }
-      .sac-dialog { width: min(400px, 90vw); border-radius: 12px; padding: 18px 20px; background: var(--dsw-surface, #1e1e1e); color: var(--dsw-text, inherit); border: 1px solid var(--dsw-border, rgba(128,128,128,0.28)); display: flex; flex-direction: column; gap: 12px; box-shadow: 0 12px 32px rgba(0,0,0,0.35); }
+      .sac-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.52); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 9999; }
+      .sac-dialog { width: min(420px, 90vw); border-radius: 14px; padding: 20px 22px; background: var(--dsw-surface, rgba(28, 28, 32, 0.94)); backdrop-filter: blur(18px); color: var(--dsw-text, #f4f4f5); border: 1px solid var(--dsw-border, rgba(255,255,255,0.12)); display: flex; flex-direction: column; gap: 14px; box-shadow: 0 20px 48px rgba(0,0,0,0.45); }
       .sac-toast { position: fixed; bottom: 20px; right: 20px; z-index: 9999; padding: 10px 14px; border-radius: 8px; background: var(--dsw-surface, #1e1e1e); color: var(--dsw-text, inherit); border: 1px solid var(--dsw-border, rgba(128,128,128,0.3)); box-shadow: 0 8px 24px rgba(0,0,0,0.3); display: flex; align-items: center; gap: 10px; font-size: 13px; }
       .sac-icon-btn { background: transparent; border: none; color: inherit; cursor: pointer; padding: 2px 4px; opacity: 0.75; display: inline-flex; align-items: center; }
       .sac-icon-btn:hover { opacity: 1; color: #f87171; }
@@ -374,7 +378,7 @@ window.__ModuleLoader__.load({
                   h('button', {
                     type: 'button',
                     className: 'sac-btn',
-                    'data-danger': '',
+                    'data-danger-solid': '',
                     onClick: () => void executeDelete(state.dialog.sessionId, state.dialog.title, state.dialog.mode === 'busy'),
                   }, state.dialog.mode === 'busy' ? pageText(t, 'busy.confirm') : pageText(t, 'dialog.confirm')),
                 ),
