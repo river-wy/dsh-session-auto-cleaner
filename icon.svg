@@ -1,7 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M3 6h18"/>
-  <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/>
-  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
-  <path d="M10 11v6"/>
-  <path d="M14 11v6"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none">
+  <defs>
+    <linearGradient id="sac-grad-lid" x1="8" y1="8" x2="26" y2="14" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FB7185"/>
+      <stop offset="100%" stop-color="#E11D48"/>
+    </linearGradient>
+    <linearGradient id="sac-grad-body" x1="10" y1="13" x2="25" y2="29" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F43F5E"/>
+      <stop offset="100%" stop-color="#BE123C"/>
+    </linearGradient>
+    <linearGradient id="sac-grad-clock" x1="21" y1="19" x2="31" y2="29" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+  </defs>
+  <!-- Lid handle -->
+  <path d="M13.5 9.5V8.2C13.5 7.54 14.04 7 14.7 7H19.3C19.96 7 20.5 7.54 20.5 8.2V9.5" stroke="url(#sac-grad-lid)" stroke-width="2" stroke-linecap="round"/>
+  <!-- Lid bar -->
+  <rect x="8.5" y="9.5" width="17" height="2.8" rx="1.4" fill="url(#sac-grad-lid)"/>
+  <!-- Trash bin body -->
+  <path d="M10.5 13.5H23.5L22.4 26.8C22.28 28.04 21.24 29 20 29H14C12.76 29 11.72 28.04 11.6 26.8L10.5 13.5Z" fill="url(#sac-grad-body)"/>
+  <!-- Inner vertical slots -->
+  <path d="M14.7 17.2V25.2M19.3 17.2V25.2" stroke="#FFF1F2" stroke-width="1.8" stroke-linecap="round" opacity="0.9"/>
+  <!-- Scheduled clock badge (auto-clean) -->
+  <circle cx="25.5" cy="24.5" r="5.5" fill="url(#sac-grad-clock)"/>
+  <path d="M25.5 21.8V24.7L27.4 25.8" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
