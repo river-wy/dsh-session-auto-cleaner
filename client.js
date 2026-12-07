@@ -239,12 +239,17 @@ window.__ModuleLoader__.load({
       inject: ['connection', 'slots', 'locale'],
       apply(ctx) {
         const call = async (action, payload = {}) => {
-          const res = await ctx.connection.fetch(ROUTE, {
+          const res = await globalThis.fetch(ROUTE, {
             method: 'POST',
+            credentials: 'same-origin',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ action, ...payload }),
           })
-          return res.json()
+          const data = await res.json().catch(() => null)
+          if (!res.ok) {
+            return data ?? { ok: false, code: `http-${res.status}`, message: res.statusText }
+          }
+          return data
         }
 
         const listeners = new Set()
