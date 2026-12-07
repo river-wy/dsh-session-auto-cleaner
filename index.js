@@ -907,6 +907,10 @@ export async function runTwoStageCleanup(ctx, paths, options = {}) {
 }
 
 async function runCleanupSerialized(ctx, paths, options = {}) {
+  if (options.dryRun === true) {
+    if (cleanupInFlight) await cleanupInFlight.catch(() => {})
+    return runTwoStageCleanup(ctx, paths, options)
+  }
   if (cleanupInFlight) return cleanupInFlight
   cleanupInFlight = runTwoStageCleanup(ctx, paths, options).finally(() => {
     cleanupInFlight = null
