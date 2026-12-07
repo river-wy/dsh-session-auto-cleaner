@@ -63,7 +63,7 @@ export function parseLocalDateKey(key) {
  */
 export function naturalDaysBetween(fromMs, toMs = Date.now()) {
   if (!Number.isFinite(fromMs) || !Number.isFinite(toMs)) return 0
-  return Math.floor((startOfLocalDay(toMs) - startOfLocalDay(fromMs)) / MS_PER_DAY)
+  return Math.round((startOfLocalDay(toMs) - startOfLocalDay(fromMs)) / MS_PER_DAY)
 }
 
 export function msUntilNextMidnight(now = new Date()) {
@@ -246,7 +246,14 @@ async function scanAllSessionDirs(sessionsRoot) {
 async function readSessionTitleFromCache(cacheFile) {
   const data = await readJsonSafe(cacheFile, undefined)
   if (!data || typeof data !== 'object') return null
-  const title = data.title ?? data.projections?.title ?? data.summary?.title ?? data.data?.title
+  const rows = data.record?.rows
+  const title =
+    rows?.title?.val ??
+    rows?.titleInput?.val?.first?.text ??
+    data.title ??
+    data.projections?.title ??
+    data.summary?.title ??
+    data.data?.title
   return typeof title === 'string' && title.trim().length > 0 ? title.trim() : null
 }
 

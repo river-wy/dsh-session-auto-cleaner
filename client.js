@@ -287,22 +287,32 @@ window.__ModuleLoader__.load({
           }
         }
 
-        function SessionMenuItem({ session, requestDelete: req, t }) {
+        function SessionMenuItem(props) {
+          const { requestDelete: req, t } = props
+          const target = props.session ?? {
+            sessionId: props.sessionId ?? props.id,
+            title: props.displayTitle ?? props.title ?? null,
+          }
           return h('button', {
             type: 'button',
             className: 'dsh-menu-item',
-            onClick: () => req(session),
+            onClick: () => req(target),
           }, pageText(t, 'menu.label'))
         }
 
-        function SessionRowAction({ session, requestDelete: req, t }) {
+        function SessionRowAction(props) {
+          const { requestDelete: req, t } = props
+          const target = props.session ?? {
+            sessionId: props.sessionId ?? props.id,
+            title: props.displayTitle ?? props.title ?? null,
+          }
           return h('button', {
             type: 'button',
             className: 'sac-icon-btn',
             title: pageText(t, 'row.label'),
             onClick: (e) => {
               e.stopPropagation()
-              req(session)
+              req(target)
             },
           }, h(TrashIcon))
         }

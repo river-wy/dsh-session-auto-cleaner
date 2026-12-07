@@ -25,7 +25,11 @@ async function seedSession(paths, sessionId, mtimeDate, title = 'Test Session') 
 
   await fsp.mkdir(paths.cacheRoot, { recursive: true })
   const cacheFile = join(paths.cacheRoot, `${sessionId}.json`)
-  await fsp.writeFile(cacheFile, JSON.stringify({ title }), 'utf8')
+  await fsp.writeFile(
+    cacheFile,
+    JSON.stringify({ version: 7, record: { rows: { title: { ver: 1, seq: 1, val: title } } } }),
+    'utf8',
+  )
   await fsp.utimes(cacheFile, mtimeDate, mtimeDate)
   return { dir, cacheFile }
 }
