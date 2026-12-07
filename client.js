@@ -327,12 +327,19 @@ window.__ModuleLoader__.load({
 
         function SessionMenuItem(props) {
           const { requestDelete: req, t } = props
+          const menuOpen = typeof props.useMenuOpenState === 'function' ? props.useMenuOpenState() : undefined
+          const setMenuOpen = Array.isArray(menuOpen) ? menuOpen[1] : undefined
           const target = props.session ?? {
             sessionId: props.sessionId ?? props.id,
             title: props.displayTitle ?? props.title ?? null,
           }
           const handleClick = () => {
+            if (typeof setMenuOpen === 'function') setMenuOpen(false)
+            props.dismiss?.()
             props.close?.()
+            if (typeof document !== 'undefined') {
+              document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+            }
             req(target)
           }
           if (DropdownMenuItem) {
