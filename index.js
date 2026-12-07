@@ -922,7 +922,7 @@ async function runCleanupSerialized(ctx, paths, options = {}) {
 // HTTP / RPC dispatcher
 // ---------------------------------------------------------------------------
 
-async function dispatch(ctx, payload, paths) {
+export async function dispatch(ctx, payload, paths) {
   const action = payload?.action
   try {
     if (action === 'get-state') {
