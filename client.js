@@ -62,8 +62,15 @@ window.__ModuleLoader__.load({
       'cfg.neverRun': 'Last run: never',
       'cfg.nextRun': 'Next midnight run: {when}',
       'preview.title': 'Dry-run Preview',
-      'preview.summary': 'Will soft-delete {soft} inactive, purge {arch} archived, purge {trash} trashed (skipped {live} live).',
+      'preview.summary': 'Will soft-delete {soft} inactive, purge {arch} archived, purge {trash} trashed.',
       'preview.none': 'Nothing qualifies for cleanup right now.',
+      'preview.groupSoft': 'Will soft-delete (inactive)',
+      'preview.groupArch': 'Will permanently delete (archived)',
+      'preview.groupTrash': 'Will permanently delete (trash)',
+      'preview.idleMeta': 'Idle {days}d · last active {date} · {size}',
+      'preview.archMeta': 'Archived {days}d · since {date} · {size}',
+      'preview.trashMeta': 'In trash {days}d · deleted {date} · {size}',
+      'preview.runSelected': 'Run selected ({count})',
       'trash.title': 'Soft-Deleted Sessions (Trash)',
       'trash.empty': 'No soft-deleted sessions.',
       'trash.untitled': 'Untitled conversation',
@@ -126,8 +133,15 @@ window.__ModuleLoader__.load({
       'cfg.neverRun': '上次执行：尚未执行',
       'cfg.nextRun': '下次 0 点执行：{when}',
       'preview.title': '清理预览（Dry-run）',
-      'preview.summary': '预计逻辑删除 {soft} 个未激活会话，物理删除 {arch} 个已归档会话、{trash} 个回收站会话（跳过 {live} 个打开中会话）。',
+      'preview.summary': '预计逻辑删除 {soft} 个未激活会话，物理删除 {arch} 个已归档会话、{trash} 个回收站会话（可取消勾选排除）。',
       'preview.none': '当前没有满足清理条件的会话。',
+      'preview.groupSoft': '将逻辑删除（未激活）',
+      'preview.groupArch': '将物理删除（已归档）',
+      'preview.groupTrash': '将物理删除（回收站）',
+      'preview.idleMeta': '已闲置 {days} 天 · 最后活跃 {date} · {size}',
+      'preview.archMeta': '已归档 {days} 天 · 归档于 {date} · {size}',
+      'preview.trashMeta': '在回收站 {days} 天 · 删除于 {date} · {size}',
+      'preview.runSelected': '执行已勾选清理（{count} 项）',
       'trash.title': '逻辑删除的会话（回收站）',
       'trash.empty': '暂无逻辑删除的会话。',
       'trash.untitled': '未命名对话',
@@ -214,7 +228,14 @@ window.__ModuleLoader__.load({
       .sac-item-sub { font-size: 12px; opacity: 0.7; display: flex; gap: 8px; flex-wrap: wrap; }
       .sac-badge { font-size: 11px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--dsw-border, rgba(128,128,128,0.3)); }
       .sac-actions { display: flex; gap: 8px; flex-shrink: 0; }
-      .sac-preview { font-size: 12px; padding: 10px 12px; border-radius: 8px; background: rgba(128,128,128,0.08); display: flex; flex-direction: column; gap: 6px; }
+      .sac-preview { font-size: 12px; padding: 12px 14px; border-radius: 10px; background: rgba(128,128,128,0.1); border: 1px solid var(--dsw-border, rgba(255,255,255,0.1)); display: flex; flex-direction: column; gap: 10px; }
+      .sac-preview-group { display: flex; flex-direction: column; gap: 6px; }
+      .sac-preview-group-title { font-size: 12px; font-weight: 600; opacity: 0.85; }
+      .sac-preview-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; background: rgba(0,0,0,0.15); cursor: pointer; }
+      .sac-preview-item:hover { background: rgba(255,255,255,0.06); }
+      .sac-preview-item-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+      .sac-preview-item-title { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .sac-preview-item-sub { font-size: 11px; opacity: 0.72; }
       .sac-error { font-size: 12px; color: #dc2626; }
       .sac-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.52); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 9999; }
       .sac-dialog { width: min(420px, 90vw); border-radius: 14px; padding: 20px 22px; background: var(--dsw-surface, rgba(28, 28, 32, 0.94)); backdrop-filter: blur(18px); color: var(--dsw-text, #f4f4f5); border: 1px solid var(--dsw-border, rgba(255,255,255,0.12)); display: flex; flex-direction: column; gap: 14px; box-shadow: 0 20px 48px rgba(0,0,0,0.45); }
@@ -402,6 +423,8 @@ window.__ModuleLoader__.load({
           const [meta, setMeta] = React.useState({ state: null, nextRunAt: null })
           const [entries, setEntries] = React.useState(undefined)
           const [preview, setPreview] = React.useState(null)
+          const [excludedSessions, setExcludedSessions] = React.useState(() => new Set())
+          const [excludedTrash, setExcludedTrash] = React.useState(() => new Set())
           const [busy, setBusy] = React.useState(false)
           const [saving, setSaving] = React.useState(false)
           const [pendingId, setPendingId] = React.useState(undefined)
@@ -452,15 +475,24 @@ window.__ModuleLoader__.load({
             setSaving(false)
           }
 
-          const triggerCleanup = async (dryRun) => {
+          const triggerCleanup = async (dryRun, useExclusions = false) => {
             setBusy(true)
             try {
-              const res = await call('run-cleanup', { dryRun })
+              const payload = { dryRun }
+              if (!dryRun && useExclusions) {
+                payload.excludeSessionIds = Array.from(excludedSessions)
+                payload.excludeTrashIds = Array.from(excludedTrash)
+              }
+              const res = await call('run-cleanup', payload)
               if (res?.ok && res.summary) {
                 if (dryRun) {
                   setPreview(res.summary)
+                  setExcludedSessions(new Set())
+                  setExcludedTrash(new Set())
                 } else {
                   setPreview(null)
+                  setExcludedSessions(new Set())
+                  setExcludedTrash(new Set())
                   showToast(pageText(t, 'toast.runDone', {
                     soft: res.summary.softDeleted.length,
                     arch: res.summary.purgedArchived.length,
@@ -475,6 +507,24 @@ window.__ModuleLoader__.load({
               showToast(pageText(t, 'toast.failed'))
             }
             setBusy(false)
+          }
+
+          const toggleSessionExclude = (sessionId) => {
+            setExcludedSessions((prev) => {
+              const next = new Set(prev)
+              if (next.has(sessionId)) next.delete(sessionId)
+              else next.add(sessionId)
+              return next
+            })
+          }
+
+          const toggleTrashExclude = (trashId) => {
+            setExcludedTrash((prev) => {
+              const next = new Set(prev)
+              if (next.has(trashId)) next.delete(trashId)
+              else next.add(trashId)
+              return next
+            })
           }
 
           const restore = async (trashId) => {
@@ -631,17 +681,89 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'sac-spacer' }),
                 meta.nextRunAt ? h('span', { className: 'sac-meta' }, pageText(t, 'cfg.nextRun', { when: formatWhen(meta.nextRunAt) })) : null,
               ),
-              preview ? h('div', { className: 'sac-preview' },
-                h('strong', null, pageText(t, 'preview.title')),
-                (preview.softDeleted.length === 0 && preview.purgedArchived.length === 0 && preview.purgedTrash.length === 0)
-                  ? h('span', null, pageText(t, 'preview.none'))
-                  : h('span', null, pageText(t, 'preview.summary', {
-                    soft: preview.softDeleted.length,
-                    arch: preview.purgedArchived.length,
-                    trash: preview.purgedTrash.length,
-                    live: preview.skippedLive,
-                  })),
-              ) : null,
+              preview ? (() => {
+                const totalHits = preview.softDeleted.length + preview.purgedArchived.length + preview.purgedTrash.length
+                const selectedCount =
+                  preview.softDeleted.filter((x) => !excludedSessions.has(x.sessionId)).length +
+                  preview.purgedArchived.filter((x) => !excludedSessions.has(x.sessionId)).length +
+                  preview.purgedTrash.filter((x) => !excludedTrash.has(x.trashId)).length
+                return h('div', { className: 'sac-preview' },
+                  h('div', { className: 'sac-head' },
+                    h('strong', null, pageText(t, 'preview.title')),
+                    h('div', { className: 'sac-spacer' }),
+                    totalHits > 0 ? h('button', {
+                      type: 'button',
+                      className: 'sac-btn',
+                      'data-danger-solid': '',
+                      disabled: busy || selectedCount === 0,
+                      onClick: () => void triggerCleanup(false, true),
+                    }, pageText(t, 'preview.runSelected', { count: selectedCount })) : null,
+                  ),
+                  totalHits === 0
+                    ? h('span', null, pageText(t, 'preview.none'))
+                    : h(React.Fragment, null,
+                      h('span', null, pageText(t, 'preview.summary', {
+                        soft: preview.softDeleted.length,
+                        arch: preview.purgedArchived.length,
+                        trash: preview.purgedTrash.length,
+                      })),
+                      preview.softDeleted.length > 0 ? h('div', { className: 'sac-preview-group' },
+                        h('div', { className: 'sac-preview-group-title' }, `${pageText(t, 'preview.groupSoft')} (${preview.softDeleted.length})`),
+                        preview.softDeleted.map((item) => h('label', { key: item.sessionId, className: 'sac-preview-item' },
+                          h('input', {
+                            type: 'checkbox',
+                            checked: !excludedSessions.has(item.sessionId),
+                            onChange: () => toggleSessionExclude(item.sessionId),
+                          }),
+                          h('div', { className: 'sac-preview-item-text' },
+                            h('div', { className: 'sac-preview-item-title' }, item.title || pageText(t, 'trash.untitled')),
+                            h('div', { className: 'sac-preview-item-sub' }, pageText(t, 'preview.idleMeta', {
+                              days: item.idleDays,
+                              date: item.lastActiveDate || '-',
+                              size: formatBytes(item.bytes),
+                            })),
+                          ),
+                        )),
+                      ) : null,
+                      preview.purgedArchived.length > 0 ? h('div', { className: 'sac-preview-group' },
+                        h('div', { className: 'sac-preview-group-title' }, `${pageText(t, 'preview.groupArch')} (${preview.purgedArchived.length})`),
+                        preview.purgedArchived.map((item) => h('label', { key: item.sessionId, className: 'sac-preview-item' },
+                          h('input', {
+                            type: 'checkbox',
+                            checked: !excludedSessions.has(item.sessionId),
+                            onChange: () => toggleSessionExclude(item.sessionId),
+                          }),
+                          h('div', { className: 'sac-preview-item-text' },
+                            h('div', { className: 'sac-preview-item-title' }, item.title || pageText(t, 'trash.untitled')),
+                            h('div', { className: 'sac-preview-item-sub' }, pageText(t, 'preview.archMeta', {
+                              days: item.archivedDays,
+                              date: item.archivedSince || '-',
+                              size: formatBytes(item.bytes),
+                            })),
+                          ),
+                        )),
+                      ) : null,
+                      preview.purgedTrash.length > 0 ? h('div', { className: 'sac-preview-group' },
+                        h('div', { className: 'sac-preview-group-title' }, `${pageText(t, 'preview.groupTrash')} (${preview.purgedTrash.length})`),
+                        preview.purgedTrash.map((item) => h('label', { key: item.trashId, className: 'sac-preview-item' },
+                          h('input', {
+                            type: 'checkbox',
+                            checked: !excludedTrash.has(item.trashId),
+                            onChange: () => toggleTrashExclude(item.trashId),
+                          }),
+                          h('div', { className: 'sac-preview-item-text' },
+                            h('div', { className: 'sac-preview-item-title' }, item.title || pageText(t, 'trash.untitled')),
+                            h('div', { className: 'sac-preview-item-sub' }, pageText(t, 'preview.trashMeta', {
+                              days: item.trashedDays,
+                              date: item.deletedDate || '-',
+                              size: formatBytes(item.bytes),
+                            })),
+                          ),
+                        )),
+                      ) : null,
+                    ),
+                )
+              })() : null,
             ) : null,
 
             // Trash Card

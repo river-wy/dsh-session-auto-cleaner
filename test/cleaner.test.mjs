@@ -209,11 +209,15 @@ test('4. manual delete guards: rejects live, busy, gone, bad-id; stops busy when
   assert.equal(gone.ok, false)
   assert.equal(gone.code, 'gone')
 
-  // live
-  const liveRes = await dispatch(ctx, { action: 'delete', sessionId: 'session-live-1' }, paths)
-  assert.equal(liveRes.ok, false)
-  assert.equal(liveRes.code, 'live')
+  // live is allowed by default (Plan B), refused only when allowLive=false
+  const liveRefused = await dispatch(ctx, { action: 'delete', sessionId: 'session-live-1', allowLive: false }, paths)
+  assert.equal(liveRefused.ok, false)
+  assert.equal(liveRefused.code, 'live')
   await assert.doesNotReject(fsp.stat(liveS.dir))
+
+  const liveAllowed = await dispatch(ctx, { action: 'delete', sessionId: 'session-live-1' }, paths)
+  assert.equal(liveAllowed.ok, true)
+  await assert.rejects(fsp.stat(liveS.dir))
 
   // busy without stopActivity
   const busyRes = await dispatch(ctx, { action: 'delete', sessionId: 'session-busy-1' }, paths)
@@ -356,10 +360,11 @@ test('8. two-stage dry-run accurately reports all buckets with zero filesystem o
   const dry = await runTwoStageCleanup(ctx, paths, { dryRun: true, now })
   assert.equal(dry.ok, true)
   assert.equal(dry.summary.dryRun, true)
-  assert.deepEqual(dry.summary.softDeleted.map((x) => x.sessionId), ['session-old'])
+  // Plan B: expired live session is included alongside expired cold session
+  assert.deepEqual(dry.summary.softDeleted.map((x) => x.sessionId).sort(), ['session-live', 'session-old'])
+  assert.equal(dry.summary.softDeleted[0].lastActiveDate, '2026-12-01')
   assert.deepEqual(dry.summary.purgedArchived.map((x) => x.sessionId), ['session-arch-old'])
   assert.deepEqual(dry.summary.purgedTrash.map((x) => x.sessionId), ['session-tr-old'])
-  assert.equal(dry.summary.skippedLive, 1)
   assert.equal(dry.summary.skippedBusy, 1)
 
   // Verify zero side effects
@@ -452,6 +457,42 @@ test('10. feature switches control each stage independently', async () => {
   })
   assert.equal(enabled.summary.softDeleted.length, 1)
   await assert.rejects(fsp.stat(pinS.dir))
+
+  await fsp.rm(home, { recursive: true, force: true })
+})
+
+// 11. 预览勾选排除（excludeSessionIds & excludeTrashIds）
+test('11. runTwoStageCleanup respects excludeSessionIds and excludeTrashIds from preview selection', async () => {
+  const home = await makeTempHome()
+  const paths = createPaths(home)
+  const now = new Date(2026, 11, 8, 0, 0, 1)
+  const oldDate = new Date(2026, 11, 1, 12, 0, 0)
+
+  const keepS = await seedSession(paths, 'session-keep', oldDate, '手动排除不删')
+  const delS = await seedSession(paths, 'session-del', oldDate, '保留勾选删除')
+
+  const keepTrashId = '2026-12-01_10-00-00--session-tr-keep--1111'
+  const delTrashId = '2026-12-01_10-00-00--session-tr-del--2222'
+  await fsp.mkdir(join(paths.trashRoot, keepTrashId), { recursive: true })
+  await fsp.mkdir(join(paths.trashRoot, delTrashId), { recursive: true })
+  await fsp.writeFile(join(paths.trashRoot, keepTrashId, 'manifest.json'), JSON.stringify({ id: 'session-tr-keep', deletedAt: oldDate.toISOString(), bytes: 10 }))
+  await fsp.writeFile(join(paths.trashRoot, delTrashId, 'manifest.json'), JSON.stringify({ id: 'session-tr-del', deletedAt: oldDate.toISOString(), bytes: 10 }))
+
+  const ctx = makeFakeCtx()
+  const res = await runTwoStageCleanup(ctx, paths, {
+    dryRun: false,
+    now,
+    excludeSessionIds: ['session-keep'],
+    excludeTrashIds: [keepTrashId],
+  })
+
+  assert.deepEqual(res.summary.softDeleted.map((x) => x.sessionId), ['session-del'])
+  assert.deepEqual(res.summary.purgedTrash.map((x) => x.trashId), [delTrashId])
+
+  await assert.doesNotReject(fsp.stat(keepS.dir))
+  await assert.rejects(fsp.stat(delS.dir))
+  await assert.doesNotReject(fsp.stat(join(paths.trashRoot, keepTrashId)))
+  await assert.rejects(fsp.stat(join(paths.trashRoot, delTrashId)))
 
   await fsp.rm(home, { recursive: true, force: true })
 })

@@ -444,7 +444,8 @@ async function readManifest(trashDir) {
 }
 
 export async function deleteProceed(ctx, payload, paths, sessionId, now = new Date()) {
-  if (ctx?.get?.('sessions')?.get?.(sessionId) !== undefined) {
+  const allowLive = payload?.allowLive !== false
+  if (!allowLive && ctx?.get?.('sessions')?.get?.(sessionId) !== undefined) {
     return {
       ok: false,
       code: 'live',
@@ -473,7 +474,7 @@ export async function deleteProceed(ctx, payload, paths, sessionId, now = new Da
     }
   }
 
-  if (ctx?.get?.('sessions')?.get?.(sessionId) !== undefined) {
+  if (!allowLive && ctx?.get?.('sessions')?.get?.(sessionId) !== undefined) {
     return { ok: false, code: 'live', live: true, message: 'Session became live during deletion' }
   }
 
@@ -736,6 +737,9 @@ export async function runTwoStageCleanup(ctx, paths, options = {}) {
   const nowMs = now.getTime()
   const todayKey = localDateKey(nowMs)
 
+  const excludeSessionIds = new Set(Array.isArray(options.excludeSessionIds) ? options.excludeSessionIds : [])
+  const excludeTrashIds = new Set(Array.isArray(options.excludeTrashIds) ? options.excludeTrashIds : [])
+
   const config = options.config ? normalizeConfig(options.config) : await loadConfig(paths)
   const state = await loadState(paths)
   const { archived, pinned } = collectRegistrySets(ctx)
@@ -747,7 +751,6 @@ export async function runTwoStageCleanup(ctx, paths, options = {}) {
     softDeleted: [],
     purgedArchived: [],
     purgedTrash: [],
-    skippedLive: 0,
     skippedBusy: 0,
     errors: [],
   }
@@ -769,15 +772,7 @@ export async function runTwoStageCleanup(ctx, paths, options = {}) {
     for (const { sessionId, logDir } of allDirs) {
       if (archived.has(sessionId)) continue
       if (config.skipPinned && pinned.has(sessionId)) continue
-      if (ctx?.get?.('sessions')?.get?.(sessionId) !== undefined) {
-        summary.skippedLive += 1
-        continue
-      }
-      const activity = await sessionActivity(ctx, sessionId)
-      if (activity.length > 0) {
-        summary.skippedBusy += 1
-        continue
-      }
+      if (excludeSessionIds.has(sessionId)) continue
 
       const stats = await directoryStats(logDir)
       const cacheFile = join(paths.cacheRoot, `${sessionId}.json`)
@@ -791,13 +786,20 @@ export async function runTwoStageCleanup(ctx, paths, options = {}) {
       const idleDays = naturalDaysBetween(latestMs, nowMs)
       if (idleDays < config.inactiveDays) continue
 
+      const activity = await sessionActivity(ctx, sessionId)
+      if (activity.length > 0) {
+        summary.skippedBusy += 1
+        continue
+      }
+
       const title = await readSessionTitleFromCache(cacheFile)
+      const lastActiveDate = localDateKey(latestMs)
       if (dryRun) {
-        summary.softDeleted.push({ sessionId, title, idleDays, bytes: stats.bytes })
+        summary.softDeleted.push({ sessionId, title, idleDays, lastActiveDate, bytes: stats.bytes })
       } else {
-        const res = await deleteProceed(ctx, { title, reason: 'auto-inactive' }, paths, sessionId, now)
+        const res = await deleteProceed(ctx, { title, reason: 'auto-inactive', allowLive: true }, paths, sessionId, now)
         if (res.ok) {
-          summary.softDeleted.push({ sessionId, title, idleDays, bytes: res.bytes, trashId: res.trashId })
+          summary.softDeleted.push({ sessionId, title, idleDays, lastActiveDate, bytes: res.bytes, trashId: res.trashId })
         } else {
           summary.errors.push({ stage: 'soft-delete', sessionId, code: res.code, message: res.message })
         }
@@ -809,20 +811,18 @@ export async function runTwoStageCleanup(ctx, paths, options = {}) {
   if (config.autoPurgeArchivedEnabled) {
     for (const sessionId of activeArchivedIds) {
       if (!ID_PATTERN.test(sessionId)) continue
-      if (ctx?.get?.('sessions')?.get?.(sessionId) !== undefined) {
-        summary.skippedLive += 1
-        continue
-      }
-      const activity = await sessionActivity(ctx, sessionId)
-      if (activity.length > 0) {
-        summary.skippedBusy += 1
-        continue
-      }
+      if (excludeSessionIds.has(sessionId)) continue
 
       const seenMs = parseLocalDateKey(state.archiveSeen[sessionId])
       if (!Number.isFinite(seenMs)) continue
       const archivedDays = naturalDaysBetween(seenMs, nowMs)
       if (archivedDays < config.archivePurgeDays) continue
+
+      const activity = await sessionActivity(ctx, sessionId)
+      if (activity.length > 0) {
+        summary.skippedBusy += 1
+        continue
+      }
 
       const logDir = dirById.get(sessionId)
       const cacheFile = join(paths.cacheRoot, `${sessionId}.json`)
@@ -830,12 +830,24 @@ export async function runTwoStageCleanup(ctx, paths, options = {}) {
       const stats = logDir ? await directoryStats(logDir) : { bytes: 0 }
 
       if (dryRun) {
-        summary.purgedArchived.push({ sessionId, title, archivedDays, bytes: stats.bytes })
+        summary.purgedArchived.push({
+          sessionId,
+          title,
+          archivedDays,
+          archivedSince: state.archiveSeen[sessionId],
+          bytes: stats.bytes,
+        })
       } else {
         try {
           await hardDeleteSession(ctx, paths, sessionId, logDir)
           delete state.archiveSeen[sessionId]
-          summary.purgedArchived.push({ sessionId, title, archivedDays, bytes: stats.bytes })
+          summary.purgedArchived.push({
+            sessionId,
+            title,
+            archivedDays,
+            archivedSince: state.archiveSeen[sessionId],
+            bytes: stats.bytes,
+          })
         } catch (error) {
           summary.errors.push({ stage: 'purge-archived', sessionId, message: String(error?.message ?? error) })
         }
@@ -851,6 +863,7 @@ export async function runTwoStageCleanup(ctx, paths, options = {}) {
     } catch {}
     for (const entry of entries) {
       if (!entry.isDirectory()) continue
+      if (excludeTrashIds.has(entry.name)) continue
       const dir = join(paths.trashRoot, entry.name)
       if (!containedIn(paths.trashRoot, dir)) continue
       const manifest = await readManifest(dir)
@@ -864,24 +877,20 @@ export async function runTwoStageCleanup(ctx, paths, options = {}) {
       const trashedDays = naturalDaysBetween(refMs, nowMs)
       if (trashedDays < config.trashPurgeDays) continue
 
+      const row = {
+        trashId: entry.name,
+        sessionId: manifest?.id ?? null,
+        title: manifest?.title ?? null,
+        trashedDays,
+        deletedDate: localDateKey(refMs),
+        bytes: manifest?.bytes ?? 0,
+      }
       if (dryRun) {
-        summary.purgedTrash.push({
-          trashId: entry.name,
-          sessionId: manifest?.id ?? null,
-          title: manifest?.title ?? null,
-          trashedDays,
-          bytes: manifest?.bytes ?? 0,
-        })
+        summary.purgedTrash.push(row)
       } else {
         try {
           await fsp.rm(dir, { recursive: true, force: true })
-          summary.purgedTrash.push({
-            trashId: entry.name,
-            sessionId: manifest?.id ?? null,
-            title: manifest?.title ?? null,
-            trashedDays,
-            bytes: manifest?.bytes ?? 0,
-          })
+          summary.purgedTrash.push(row)
         } catch (error) {
           summary.errors.push({ stage: 'purge-trash', trashId: entry.name, message: String(error?.message ?? error) })
         }
@@ -896,7 +905,6 @@ export async function runTwoStageCleanup(ctx, paths, options = {}) {
       softDeleted: summary.softDeleted.length,
       purgedArchived: summary.purgedArchived.length,
       purgedTrash: summary.purgedTrash.length,
-      skippedLive: summary.skippedLive,
       skippedBusy: summary.skippedBusy,
       errors: summary.errors.length,
     }
@@ -936,7 +944,11 @@ export async function dispatch(ctx, payload, paths) {
       return { ok: true, config }
     }
     if (action === 'run-cleanup') {
-      return await runCleanupSerialized(ctx, paths, { dryRun: payload?.dryRun === true })
+      return await runCleanupSerialized(ctx, paths, {
+        dryRun: payload?.dryRun === true,
+        excludeSessionIds: payload?.excludeSessionIds,
+        excludeTrashIds: payload?.excludeTrashIds,
+      })
     }
     if (action === 'delete') return await handleDelete(ctx, payload, paths)
     if (action === 'restore') return await reattach(ctx, await handleRestore(payload, paths))
