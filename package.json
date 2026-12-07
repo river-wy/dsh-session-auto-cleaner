@@ -1,0 +1,59 @@
+{
+  "name": "dsh-session-auto-cleaner",
+  "version": "1.0.0",
+  "description": "Automatic two-stage session cleaner for DeepSeek Harness: daily midnight script that soft-deletes inactive sessions after N natural days and permanently purges archived/trashed sessions after N natural days, with UI management and restore.",
+  "license": "MIT",
+  "author": "river-wy",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/river-wy/dsh-session-auto-cleaner.git"
+  },
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test test/cleaner.test.mjs"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "session",
+    "cleaner",
+    "trash",
+    "archive",
+    "restore"
+  ],
+  "engines": {
+    "node": ">=22.15.0",
+    "dsh": ">=0.2.2-rc.1 <0.3.0-0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-workspace",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
+    }
+  }
+}

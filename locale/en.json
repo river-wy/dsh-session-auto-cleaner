@@ -1,0 +1,4 @@
+{
+  "name": "Session Auto Cleaner",
+  "description": "Daily midnight two-stage cleanup: soft-delete inactive sessions after N natural days, permanently purge archived and trashed sessions after N natural days, with restore and config UI."
+}

@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-session-auto-cleaner
+      name: 'dsh-session-auto-cleaner'
