@@ -839,13 +839,14 @@ export async function runTwoStageCleanup(ctx, paths, options = {}) {
         })
       } else {
         try {
+          const archivedSince = state.archiveSeen[sessionId]
           await hardDeleteSession(ctx, paths, sessionId, logDir)
           delete state.archiveSeen[sessionId]
           summary.purgedArchived.push({
             sessionId,
             title,
             archivedDays,
-            archivedSince: state.archiveSeen[sessionId],
+            archivedSince,
             bytes: stats.bytes,
           })
         } catch (error) {
