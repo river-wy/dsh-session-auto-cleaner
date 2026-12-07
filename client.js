@@ -709,14 +709,6 @@ window.__ModuleLoader__.load({
           inject: () => ({ requestDelete }),
         }, SessionMenuItem))
 
-        ctx.slots.inject('sidebar.workspaces.session.row.action', () => ctx.slots.register({
-          name: 'sidebar.workspaces.session.row.action',
-          id: 'session-auto-cleaner.row-action',
-          order: 50,
-          locale: NS,
-          inject: () => ({ requestDelete }),
-        }, SessionRowAction))
-
         ctx.slots.inject('shell.overlay', () => ctx.slots.register({
           name: 'shell.overlay',
           id: 'session-auto-cleaner.overlay',
